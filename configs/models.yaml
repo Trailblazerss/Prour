@@ -1,0 +1,47 @@
+# Endpoint configuration for the six model roles.
+#
+# All endpoints are OpenAI-compatible (vLLM serving) and talk to litellm via custom_llm_provider="openai".
+# Update base_urls + ports to match scripts/01_serve_models.sh.
+
+agent:
+  # Base agent + clarify-mode user-sim + verifier
+  model: "Qwen/Qwen3-8B"
+  base_url: "http://localhost:18000/v1"
+  api_key: "EMPTY"
+  temperature: 0.01
+
+user_sim:
+  # τ-bench user simulator (LLMUserSimulationEnv) — same Qwen3-8B endpoint, separate conversational state
+  model: "Qwen/Qwen3-8B"
+  base_url: "http://localhost:18000/v1"
+  api_key: "EMPTY"
+  temperature: 1.0
+
+verifier:
+  # Tool-using grounded answerer
+  model: "Qwen/Qwen3-8B"
+  base_url: "http://localhost:18000/v1"
+  api_key: "EMPTY"
+  temperature: 0.0
+  max_inner_steps: 4
+
+decomposer_scorer:
+  # Shared Qwen3-8B endpoint used by calibration, trainset extraction, and eval.
+  model: "Qwen/Qwen3-8B"
+  base_url: "http://localhost:18000/v1"
+  api_key: "EMPTY"
+
+goal_proposer:
+  # Shared Qwen3-8B endpoint used by calibration, trainset extraction, and eval.
+  model: "Qwen/Qwen3-8B"
+  base_url: "http://localhost:18000/v1"
+  api_key: "EMPTY"
+  temperature: 1.0
+
+query_generator:
+  # Stable vLLM served-model alias. After training, scripts/run_all.sh restarts
+  # port 18002 from the checkpoint while retaining this client-facing name.
+  model: "Qwen/Qwen3-1.7B"
+  base_url: "http://localhost:18002/v1"
+  api_key: "EMPTY"
+  temperature: 0.0

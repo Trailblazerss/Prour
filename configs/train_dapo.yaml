@@ -1,0 +1,56 @@
+# Hydra overrides for verl/DAPO training of the QueryGenerator.
+# Uses the reference Config B settings with a smaller rollout batch
+# window to reduce allocator pressure while keeping the paper token lengths.
+
+model_path: "Qwen/Qwen3-1.7B"
+train_file: "ig_pipeline/data/train.parquet"
+val_file: "ig_pipeline/data/val.parquet"
+
+# DAPO hyperparameters (Config B)
+learning_rate: 1.0e-6
+clip_ratio_low: 0.2
+clip_ratio_high: 0.30
+entropy_coef: 0.01
+kl_coef: 0.0
+
+# Batch
+train_prompt_bsz: 1
+n_resp_per_prompt: 8
+ppo_mini_batch_size: 1
+ppo_micro_bsz_per_gpu: 1
+ppo_epochs: 4
+
+# Rollout
+temperature: 0.8
+top_p: 1.0
+top_k: -1
+max_prompt_length: 1400
+max_response_length: 1760
+max_model_len: 3160
+max_num_seqs: 1
+max_num_batched_tokens: 3160
+enable_chunked_prefill: false
+free_cache_engine: false
+enable_sleep_mode: false
+
+# Training
+total_steps: 2010
+save_steps: 100
+lr_warmup_steps: 60
+actor_ppo_max_token_len_per_gpu: 3160
+ref_logprob_max_token_len_per_gpu: 3160
+max_actor_ckpt_to_keep: 1
+max_critic_ckpt_to_keep: 1
+
+# Hardware (single training GPU; serving endpoints are managed separately by
+# scripts/01_serve_models.sh). Reference value only — scripts/03_train_query_generator.sh
+# passes this via CLI override.
+n_gpus_per_node: 1
+gpu_memory_utilization: 0.20
+
+# QueryGenerator prompts should keep thinking enabled.
+data:
+  apply_chat_template_kwargs:
+    enable_thinking: true
+
+output_dir: "ig_pipeline/outputs/query_generator_config_b"

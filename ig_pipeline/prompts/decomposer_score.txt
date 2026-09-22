@@ -1,0 +1,7 @@
+You are a τ-bench customer-service agent. The user's underlying goal is:
+{goal}
+
+Dialogue history so far:
+{history}
+
+Based on the goal and the history, the next action name (environment tool or respond) is: <tool>{tool_name}</tool>

@@ -1,0 +1,75 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+build/
+dist/
+.ruff_cache/
+.mypy_cache/
+
+# ---------- Editors / OS ----------
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ---------- Publication exclusions ----------
+*.md
+/tests/
+
+# ---------- Virtualenvs ----------
+.venv/
+venv/
+env/
+
+# ---------- Generated artifacts (regen via scripts/) ----------
+# Training set + raw trajectories (scripts/02_build_trainset.sh)
+data/
+!data/.gitkeep
+
+# Training outputs: checkpoints, logs (scripts/03_train_query_generator.sh)
+outputs/
+
+# vLLM serving logs (scripts/01_serve_models.sh)
+vllm_logs/
+
+# Master driver logs (scripts/run_all.sh)
+pipeline_logs/
+
+# Eval results (scripts/04_eval_*.sh, 06_aggregate_results.sh)
+results/
+
+# Runtime logs and launch logs
+logs/
+
+# Calibration outputs (scripts/02b_calibrate_thresholds.sh)
+configs/decomposer_calibrated*.yaml
+ig_pipeline/data/
+
+# Decomposer / normalizer / general caches
+cache/
+ig_pipeline/cache/
+
+# Ray state
+ray/
+ray_session*/
+
+# ---------- Heavy model files (if accidentally placed inside the repo) ----------
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+*.gguf
+
+# ---------- Notebooks ----------
+.ipynb_checkpoints/
+
+# ---------- Local env / secrets ----------
+.env
+.env.local
+secrets.yaml

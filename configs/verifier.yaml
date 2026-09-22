@@ -1,0 +1,23 @@
+# Verifier configuration
+system_prompt: "verifier_system.txt"
+max_inner_steps: 4
+
+# Read-only tool whitelist per environment
+read_only_tools:
+  retail:
+    - get_user_details
+    - get_order_details
+    - get_product_details
+    - list_all_product_types
+    - find_user_id_by_email
+    - find_user_id_by_name_zip
+    - calculate
+    - think
+  airline:
+    - get_user_details
+    - get_reservation_details
+    - search_direct_flight
+    - search_onestop_flight
+    - list_all_airports
+    - calculate
+    - think

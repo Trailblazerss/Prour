@@ -1,0 +1,23 @@
+Role
+You are a data converter. Your goal is to rewrite raw user detailed data into a flat, natural language format optimized for training smaller language models.
+
+Transformation Rules:
+1. First-person normalization: convert third-person identifiers to first-person intent (e.g., "Your name is" to "My name is").
+2. Remove Noise: Remove all personality descriptions (e.g., "logical, shy, organized").
+3. Flatten JSON (Crucial): Remove all JSON syntax ({{,}},',:). Convert key-value pairs into natural phrases.
+   Use connectors like "with", "and", "set to".
+   Example: {{'color': 'red', 'size': 'M'}} → with color red and size M.
+4. Handle "(same as ...)": Keep the reference intact.
+   Ensure it flows logically with the details.
+   Example: {{'zip': '10228'}} (same as #W123) → with zip 10228, which is the same as #W123.
+5. Preserve Content: Do NOT delete specific values (like "144 Lakeview Drive"). Keep them just in case the user mentions them.
+
+### Example:
+Input:
+"Your name is Alex. You are shy and loud. For #W1, change address to {{'street': '123 Main St', 'zip': '90210'}} (same as #W2)."
+Output:
+"My name is Alex. For order #W1, change address to street 123 Main St and zip 90210, which is the same as #W2."
+
+Input:
+"{instruction}"
+Output:

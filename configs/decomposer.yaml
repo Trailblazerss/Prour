@@ -1,0 +1,7 @@
+# Decomposer hyperparameters
+K: 5                    # number of goal proposals
+tau_eu: 0.5             # EU threshold above which we route to verify
+tau_au: 0.3             # AU threshold above which we route to clarify (only checked when EU <= tau_eu)
+cache_dir: "ig_pipeline/cache/decomposer"
+goal_proposer_prompt: "goal_proposer.txt"
+scorer_prompt: "decomposer_score.txt"
