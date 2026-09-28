@@ -37,25 +37,26 @@ QUERY_GENERATOR_GPU_ID="${QUERY_GENERATOR_GPU_ID:-1}"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-$QUERY_GENERATOR_GPU_ID}"
 export RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO="${RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO:-0}"
 
-REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-IG_DIR="${IG_DIR:-${IG_QUERY_GENERATOR_DIR:-${REPO_ROOT}/query-generator-training}}"
+PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+WORKSPACE_ROOT="${WORKSPACE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+IG_DIR="${IG_DIR:-${IG_QUERY_GENERATOR_DIR:-${WORKSPACE_ROOT}/query-generator-training}}"
 # Default to the local sibling checkout if the caller did not export VERL_DIR.
-VERL_DIR="${VERL_DIR:-${REPO_ROOT}/verl}"
+VERL_DIR="${VERL_DIR:-${WORKSPACE_ROOT}/verl}"
 if [ ! -d "$VERL_DIR" ]; then
     echo "FAIL: VERL_DIR does not exist: $VERL_DIR" >&2
     exit 1
 fi
-PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CALIBRATION_CONFIG="${CALIBRATION_CONFIG:-${PROJECT_ROOT}/configs/decomposer_calibrated.yaml}"
+DECOMPOSER_CONFIG="${DECOMPOSER_CONFIG:-${PROJECT_ROOT}/configs/decomposer.yaml}"
+export DECOMPOSER_CONFIG
 
 MODEL_PATH="${MODEL_PATH:-Qwen/Qwen3-1.7B}"
-TRAIN_FILE="${TRAIN_FILE:-${REPO_ROOT}/ig_pipeline/data/train.parquet}"
-VAL_FILE="${VAL_FILE:-${REPO_ROOT}/ig_pipeline/data/val.parquet}"
-OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/ig_pipeline/outputs/query_generator_config_b}"
+TRAIN_FILE="${TRAIN_FILE:-${PROJECT_ROOT}/data/train.parquet}"
+VAL_FILE="${VAL_FILE:-${PROJECT_ROOT}/data/val.parquet}"
+OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/outputs/query_generator_config_b}"
 mkdir -p "$OUTPUT_DIR"
 
-# Make IG + verl + ig_pipeline importable for the training process.
-export PYTHONPATH="${IG_DIR}:${IG_DIR}/reward:${REPO_ROOT}/ig_pipeline:${VERL_DIR}:${PYTHONPATH:-}"
+# Make IG + verl + prour importable for the training process.
+export PYTHONPATH="${IG_DIR}:${IG_DIR}/reward:${PROJECT_ROOT}:${VERL_DIR}:${PYTHONPATH:-}"
 export VERL_DIR
 export IG_QUERY_GENERATOR_DIR="$IG_DIR"
 export IG_DELAY_VLLM_SITECUSTOMIZE=1
@@ -89,7 +90,7 @@ export HF_HOME
 export XDG_CACHE_HOME
 export HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
 export TRANSFORMERS_CACHE="$HF_HOME/transformers"
-# Reward answer sources (see ig_pipeline/training/trainer_patch_mode.py).
+# Reward answer sources (see prour/training/trainer_patch_mode.py).
 export USER_SIM_BASE_URL="${USER_SIM_BASE_URL:-$QWEN_BASE_URL}"
 export VERIFIER_BASE_URL="${VERIFIER_BASE_URL:-$QWEN_BASE_URL}"
 PYTHON_BIN="${PYTHON_BIN:-python}"
@@ -98,20 +99,14 @@ PYTHON_BIN="${PYTHON_BIN:-python}"
 # Must match the env used to generate the trainset in scripts/02_build_trainset.sh.
 export TRAINING_DOMAIN="${TRAINING_DOMAIN:-retail}"
 
-"$PYTHON_BIN" -m ig_pipeline.calibration.validate_artifact \
-    --config "${CALIBRATION_CONFIG}" \
-    --source-split dev \
-    --domain retail
-
 # The trainset validator is CPU-only, but on this shared image it can
-# occasionally abort in native code when launched back-to-back with the
-# calibration check. Retry once to avoid failing phase 03 on a transient
-# environment glitch.
+# occasionally abort in native code. Retry once to avoid failing phase 03 on
+# a transient environment glitch.
 for _attempt in 1 2; do
-    if "$PYTHON_BIN" -m ig_pipeline.training.validate_trainset \
+    if "$PYTHON_BIN" -m prour.training.validate_trainset \
         --train "$TRAIN_FILE" \
         --val "$VAL_FILE" \
-        --calibration "${CALIBRATION_CONFIG}"; then
+        --decomposer-config "${DECOMPOSER_CONFIG}"; then
         break
     fi
     if [ "$_attempt" -eq 2 ]; then
@@ -268,7 +263,7 @@ if [ "${ROLLOUT_MAX_BATCHED_TOKENS}" -lt "${ROLLOUT_MAX_MODEL_LEN}" ]; then
     ROLLOUT_MAX_BATCHED_TOKENS="${ROLLOUT_MAX_MODEL_LEN}"
 fi
 
-"$PYTHON_BIN" "${REPO_ROOT}/ig_pipeline/ig_pipeline/training/main_trainer.py" \
+"$PYTHON_BIN" "${PROJECT_ROOT}/prour/training/main_trainer.py" \
     data.train_files="${TRAIN_FILE}" \
     data.val_files="${VAL_FILE}" \
     data.prompt_key=prompt \
@@ -358,7 +353,7 @@ fi
     reward_model.enable=False \
     reward_model.enable_resource_pool=False \
     trainer.logger='["console", "file"]' \
-    trainer.project_name="ig_pipeline_query_generator" \
+    trainer.project_name="prour_query_generator" \
     trainer.experiment_name="config_b" \
     trainer.n_gpus_per_node=${N_GPUS} \
     trainer.nnodes=1 \
@@ -377,22 +372,22 @@ fi
     trainer.resume_mode=auto \
     2>&1 | tee -a "${OUTPUT_DIR}/train.log"
 
-"$PYTHON_BIN" -m ig_pipeline.training.validate_training_log \
+"$PYTHON_BIN" -m prour.training.validate_training_log \
     --log "${OUTPUT_DIR}/train.log" \
     --min-valid-ratio "${TRAIN_VALID_RATIO_GATE:-0.01}"
 
-"$PYTHON_BIN" -m ig_pipeline.training.validate_training_metrics \
+"$PYTHON_BIN" -m prour.training.validate_training_metrics \
     --metrics "${VERL_FILE_LOGGER_PATH}" \
     --min-valid-ratio "${TRAIN_VALID_RATIO_GATE:-0.01}"
 
 # Write a provenance manifest binding this checkpoint to code+inputs. The driver
 # uses it to avoid silently reusing stale checkpoints after code updates.
-"$PYTHON_BIN" -m ig_pipeline.training.checkpoint_manifest \
+"$PYTHON_BIN" -m prour.training.checkpoint_manifest \
     --mode write \
-    --manifest "${OUTPUT_DIR}/global_step_${TOTAL_STEPS}/ig_pipeline_manifest.json" \
+    --manifest "${OUTPUT_DIR}/global_step_${TOTAL_STEPS}/prour_manifest.json" \
     --train "$TRAIN_FILE" \
     --val "$VAL_FILE" \
-    --calibration "${CALIBRATION_CONFIG}"
+    --decomposer-config "${DECOMPOSER_CONFIG}"
 
 ray stop --force >/dev/null 2>&1 || true
 echo

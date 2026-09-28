@@ -29,10 +29,10 @@ train = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["ig_pipeline*"]
+include = ["prour*"]
 
 [tool.setuptools.package-data]
-ig_pipeline = ["prompts/*.txt"]
+prour = ["prompts/*.txt"]
 
 [tool.ruff]
 line-length = 120

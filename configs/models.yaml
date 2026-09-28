@@ -26,13 +26,13 @@ verifier:
   max_inner_steps: 4
 
 decomposer_scorer:
-  # Shared Qwen3-8B endpoint used by calibration, trainset extraction, and eval.
+  # Shared Qwen3-8B endpoint used by trainset extraction and evaluation.
   model: "Qwen/Qwen3-8B"
   base_url: "http://localhost:18000/v1"
   api_key: "EMPTY"
 
 goal_proposer:
-  # Shared Qwen3-8B endpoint used by calibration, trainset extraction, and eval.
+  # Shared Qwen3-8B endpoint used by trainset extraction and evaluation.
   model: "Qwen/Qwen3-8B"
   base_url: "http://localhost:18000/v1"
   api_key: "EMPTY"

@@ -1,7 +1,9 @@
 # Decomposer hyperparameters
 K: 5                    # number of goal proposals
-tau_eu: 0.5             # EU threshold above which we route to verify
-tau_au: 0.3             # AU threshold above which we route to clarify (only checked when EU <= tau_eu)
-cache_dir: "ig_pipeline/cache/decomposer"
+L: 4                    # independently sampled structured actions per goal
+tau_eu: 0.20            # EU threshold above which we route to verify
+tau_au: 0.25            # AU threshold checked first; above it we route to clarify
+cache_dir: "cache/decomposer"
 goal_proposer_prompt: "goal_proposer.txt"
+action_sampler_prompt: "candidate_action_sampler.txt"
 scorer_prompt: "decomposer_score.txt"

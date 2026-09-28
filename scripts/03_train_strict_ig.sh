@@ -21,7 +21,7 @@ RAY_BIN="${RAY_BIN:-ray}"
 export PYTHONPATH="${IG_DIR}:${IG_DIR}/reward:${PROJECT_ROOT}:${VERL_DIR}:${PYTHONPATH:-}"
 export VERL_DIR
 export IG_QUERY_GENERATOR_DIR="$IG_DIR"
-export IG_PIPELINE_TRAINING_VARIANT="strict_ig"
+export PROUR_TRAINING_VARIANT="strict_ig"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-$QUERY_GENERATOR_GPU_ID}"
 export RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO="${RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO:-0}"
 export RAY_DISABLE_DASHBOARD=1
@@ -50,13 +50,13 @@ rm -f "$PIPELINE_LOG_DIR"/strict_ig_train*.log
 # Keep a single canonical strict-training log under pipeline_logs.
 exec > >(tee "$OUTPUT_DIR/train.log" "$STRICT_PIPELINE_LOG") 2>&1
 
-"$PYTHON_BIN" -m ig_pipeline.training.build_strict_ig_trainset \
+"$PYTHON_BIN" -m prour.training.build_strict_ig_trainset \
     --train "$RAW_TRAIN_FILE" \
     --val "$RAW_VAL_FILE" \
     --output-train "$TRAIN_FILE" \
     --output-val "$VAL_FILE"
 
-"$PYTHON_BIN" -m ig_pipeline.training.validate_strict_ig_trainset \
+"$PYTHON_BIN" -m prour.training.validate_strict_ig_trainset \
     --train "$TRAIN_FILE" \
     --val "$VAL_FILE"
 
@@ -101,7 +101,7 @@ if [ "${ROLLOUT_FREE_CACHE_ENGINE}" = "true" ] && [ "${ROLLOUT_ENABLE_SLEEP_MODE
     exit 1
 fi
 
-"$PYTHON_BIN" "${PROJECT_ROOT}/ig_pipeline/training/main_trainer.py" \
+"$PYTHON_BIN" "${PROJECT_ROOT}/prour/training/main_trainer.py" \
     data.train_files="${TRAIN_FILE}" \
     data.val_files="${VAL_FILE}" \
     data.prompt_key=prompt \

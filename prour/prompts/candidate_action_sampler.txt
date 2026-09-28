@@ -1,0 +1,20 @@
+You are a τ-bench customer-service agent. Sample exactly one plausible next action using the goal interpretation, dialogue history, and available tool schemas below.
+
+[Goal interpretation]
+{goal}
+
+[Dialogue history]
+{history}
+
+[Available tools and argument schemas]
+{tools_with_schemas}
+
+Rules:
+- Return exactly one action, not a list of alternatives.
+- For an environment-tool action, use one available tool name and provide a complete arguments object conforming to that tool's schema.
+- Preserve argument values exactly when they occur in the goal interpretation or dialogue. Do not invent identifiers, dates, quantities, or other unsupported facts.
+- If the appropriate next action is to answer the user without an environment tool, use the special tool name "respond" with an empty arguments object.
+- Output strict JSON only, without Markdown or explanation.
+
+Output format:
+{{"tool": "<tool_name>", "arguments": {{...}}}}

@@ -67,7 +67,7 @@ QWEN_32B_MEM_UTIL="${QWEN_32B_MEM_UTIL:-0.85}"
 QUERY_GENERATOR_MEM_UTIL="${QUERY_GENERATOR_MEM_UTIL:-0.30}"
 # Keep the allocator compatible with vLLM's memory pool.
 PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-max_split_size_mb:128}"
-IG_PIPELINE_MAX_CONTEXT_TOKENS="${IG_PIPELINE_MAX_CONTEXT_TOKENS:-8192}"
+PROUR_MAX_CONTEXT_TOKENS="${PROUR_MAX_CONTEXT_TOKENS:-8192}"
 
 QWEN_8B_MAX_MODEL_LEN="${QWEN_8B_MAX_MODEL_LEN:-8192}"
 QWEN_8B_MAX_NUM_SEQS="${QWEN_8B_MAX_NUM_SEQS:-}"
@@ -159,7 +159,7 @@ prepare_query_generator_model_dir() {
     fi
 
     echo "[prep] exporting raw QueryGenerator checkpoint for serving: $model_path -> $export_dir" >&2
-    "$PYTHON_BIN" -m ig_pipeline.training.export_serving_checkpoint \
+    "$PYTHON_BIN" -m prour.training.export_serving_checkpoint \
         --checkpoint-dir "$model_path" \
         --base-model "$QUERY_GENERATOR_BASE_MODEL" \
         --output-dir "$export_dir" >&2

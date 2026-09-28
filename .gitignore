@@ -22,6 +22,12 @@ dist/
 *.md
 /tests/
 
+# Local-only calibration implementation (never publish)
+/prour/calibration/
+/prour/prompts/uncertainty_annotator.txt
+/scripts/02b_calibrate_thresholds.sh
+/configs/decomposer_calibrated*.yaml
+
 # ---------- Virtualenvs ----------
 .venv/
 venv/
@@ -41,19 +47,20 @@ vllm_logs/
 # Master driver logs (scripts/run_all.sh)
 pipeline_logs/
 
+# Local calibration implementation (excluded from the anonymous release)
+prour/calibration/
+prour/prompts/uncertainty_annotator.txt
+scripts/02b_calibrate_thresholds.sh
+configs/decomposer_calibrated*.yaml
+
 # Eval results (scripts/04_eval_*.sh, 06_aggregate_results.sh)
 results/
 
 # Runtime logs and launch logs
 logs/
 
-# Calibration outputs (scripts/02b_calibrate_thresholds.sh)
-configs/decomposer_calibrated*.yaml
-ig_pipeline/data/
-
 # Decomposer / normalizer / general caches
 cache/
-ig_pipeline/cache/
 
 # Ray state
 ray/

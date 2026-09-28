@@ -1,0 +1,12 @@
+You are a τ-bench customer-service agent. Determine the most plausible next action from the goal interpretation, dialogue history, and available tool schemas. Represent the next action as exactly one strict JSON object with the top-level fields "tool" and "arguments."
+
+[Goal interpretation]
+{goal}
+
+[Dialogue history]
+{history}
+
+[Available tools and argument schemas]
+{tools_with_schemas}
+
+[Next action — canonical JSON target follows]

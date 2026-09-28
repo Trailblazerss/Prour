@@ -26,16 +26,6 @@ _local_env_qwen_32b_base_url="${IG_QWEN_32B_BASE_URL-}"
 _local_env_query_generator_base_url="${IG_QUERY_GENERATOR_BASE_URL-}"
 _local_env_openai_base_url="${OPENAI_BASE_URL-}"
 _local_env_openai_api_base="${OPENAI_API_BASE-}"
-_local_env_annotator_model="${IG_PIPELINE_CALIBRATION_ANNOTATOR_MODEL-}"
-_local_env_annotator_base_url="${IG_PIPELINE_CALIBRATION_ANNOTATOR_BASE_URL-}"
-_local_env_annotator_api_key="${IG_PIPELINE_CALIBRATION_ANNOTATOR_API_KEY-}"
-_local_env_annotator_max_tokens="${IG_PIPELINE_CALIBRATION_ANNOTATOR_MAX_TOKENS-}"
-_local_env_annotator_temperature="${IG_PIPELINE_CALIBRATION_ANNOTATOR_TEMPERATURE-}"
-_local_env_legacy_annotator_model="${ANNOTATOR_MODEL-}"
-_local_env_legacy_annotator_base_url="${ANNOTATOR_BASE_URL-}"
-_local_env_legacy_annotator_api_key="${ANNOTATOR_API_KEY-}"
-_local_env_legacy_annotator_max_tokens="${ANNOTATOR_MAX_TOKENS-}"
-_local_env_legacy_annotator_temperature="${ANNOTATOR_TEMPERATURE-}"
 
 if [ -f "$SCRIPT_DIR/.env.local" ]; then
     # shellcheck disable=SC1090
@@ -61,16 +51,6 @@ fi
 [ -n "${_local_env_query_generator_base_url}" ] && IG_QUERY_GENERATOR_BASE_URL="$_local_env_query_generator_base_url"
 [ -n "${_local_env_openai_base_url}" ] && OPENAI_BASE_URL="$_local_env_openai_base_url"
 [ -n "${_local_env_openai_api_base}" ] && OPENAI_API_BASE="$_local_env_openai_api_base"
-[ -n "${_local_env_annotator_model}" ] && IG_PIPELINE_CALIBRATION_ANNOTATOR_MODEL="$_local_env_annotator_model"
-[ -n "${_local_env_annotator_base_url}" ] && IG_PIPELINE_CALIBRATION_ANNOTATOR_BASE_URL="$_local_env_annotator_base_url"
-[ -n "${_local_env_annotator_api_key}" ] && IG_PIPELINE_CALIBRATION_ANNOTATOR_API_KEY="$_local_env_annotator_api_key"
-[ -n "${_local_env_annotator_max_tokens}" ] && IG_PIPELINE_CALIBRATION_ANNOTATOR_MAX_TOKENS="$_local_env_annotator_max_tokens"
-[ -n "${_local_env_annotator_temperature}" ] && IG_PIPELINE_CALIBRATION_ANNOTATOR_TEMPERATURE="$_local_env_annotator_temperature"
-[ -n "${_local_env_legacy_annotator_model}" ] && ANNOTATOR_MODEL="$_local_env_legacy_annotator_model"
-[ -n "${_local_env_legacy_annotator_base_url}" ] && ANNOTATOR_BASE_URL="$_local_env_legacy_annotator_base_url"
-[ -n "${_local_env_legacy_annotator_api_key}" ] && ANNOTATOR_API_KEY="$_local_env_legacy_annotator_api_key"
-[ -n "${_local_env_legacy_annotator_max_tokens}" ] && ANNOTATOR_MAX_TOKENS="$_local_env_legacy_annotator_max_tokens"
-[ -n "${_local_env_legacy_annotator_temperature}" ] && ANNOTATOR_TEMPERATURE="$_local_env_legacy_annotator_temperature"
 
 : "${QWEN_PORT:=18000}"
 : "${QWEN_32B_PORT:=18004}"
@@ -109,7 +89,7 @@ export TRANSFORMERS_CACHE="$HF_HOME/transformers"
 # vLLM's colocated rollout engine rejects expandable segments when its memory
 # pool is active. Keep a standard split-size cap instead.
 : "${PYTORCH_CUDA_ALLOC_CONF:=max_split_size_mb:128}"
-: "${IG_PIPELINE_MAX_CONTEXT_TOKENS:=8192}"
+: "${PROUR_MAX_CONTEXT_TOKENS:=8192}"
 : "${AUTO_SELECT_QWEN_GPU:=0}"
 : "${AUTO_SELECT_QWEN_32B_GPU:=0}"
 : "${MIN_QWEN_GPU_FREE_MIB:=60000}"
@@ -251,7 +231,7 @@ fi
 export QWEN_GPU_ID QWEN_32B_GPU_ID QWEN_32B_GPU_IDS QUERY_GENERATOR_GPU_ID
 export QWEN_8B_MAX_MODEL_LEN QWEN_32B_MEM_UTIL QWEN_32B_MAX_MODEL_LEN QWEN_32B_MAX_NUM_SEQS QUERY_GENERATOR_MAX_MODEL_LEN
 export PYTORCH_CUDA_ALLOC_CONF
-export IG_PIPELINE_MAX_CONTEXT_TOKENS
+export PROUR_MAX_CONTEXT_TOKENS
 
 : "${IG_QWEN_BASE_URL:=http://127.0.0.1:${QWEN_PORT}/v1}"
 : "${IG_QWEN_32B_BASE_URL:=http://127.0.0.1:${QWEN_32B_PORT}/v1}"

@@ -30,6 +30,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
+DECOMPOSER_CONFIG="${DECOMPOSER_CONFIG:-configs/decomposer.yaml}"
+export DECOMPOSER_CONFIG
 
 LOG_DIR="$REPO_ROOT/pipeline_logs"
 mkdir -p "$LOG_DIR"
@@ -87,10 +89,7 @@ export IG_QUERY_GENERATOR_BASE_URL="${IG_QUERY_GENERATOR_BASE_URL:-http://127.0.
 export OPENAI_BASE_URL="$IG_QWEN_BASE_URL"
 export OPENAI_API_BASE="$IG_QWEN_BASE_URL"
 
-ALL_PHASES="01 02b 02 03 04 05 06"
-# 02b precedes 02 so that the trainset's mode_t labels are written using the
-# *same* thresholds eval will use (avoids the V2-flagged train/eval mismatch).
-# 02b builds or uses disjoint retail development labels; it does not depend on phase 02.
+ALL_PHASES="01 02 03 04 05 06"
 PHASES="${PHASES:-$ALL_PHASES}"
 DRY_RUN=0
 AUTO_03B="${AUTO_03B:-1}"
@@ -218,7 +217,7 @@ eval_complete() {
     local m s
     for m in $methods; do
         for s in $seeds; do
-            "$PYTHON_BIN" -m ig_pipeline.eval.result_validation \
+            "$PYTHON_BIN" -m prour.eval.result_validation \
                 --results-dir "${results_root}/${m}_${env_name}_seed${s}" \
                 --expected "$expected" \
                 --start-index 0 --num-tasks "$n_tasks" --num-trials "$n_trials" \
@@ -252,29 +251,17 @@ assert_path_exists() {
     esac
 }
 
-assert_calibration_ready() {
-    if [ "$DRY_RUN" -eq 1 ]; then
-        log "DRY: assert paper-quality retail/dev calibration artifact"
-        return 0
-    fi
-    "$PYTHON_BIN" -m ig_pipeline.calibration.validate_artifact \
-        --config configs/decomposer_calibrated.yaml \
-        --source-split dev \
-        --domain retail \
-        || fail "Calibration artifact failed quality/provenance gates; delete it and rerun Phase 02b"
-}
-
 assert_trainset_ready() {
     if [ "$DRY_RUN" -eq 1 ]; then
-        log "DRY: assert train/val parquet used calibrated thresholds and contain both modes"
+        log "DRY: assert train/val parquet used fixed thresholds and contain both modes"
         return 0
     fi
     assert_parquet_runtime
-    "$PYTHON_BIN" -m ig_pipeline.training.validate_trainset \
+    "$PYTHON_BIN" -m prour.training.validate_trainset \
         --train data/train.parquet \
         --val data/val.parquet \
-        --calibration configs/decomposer_calibrated.yaml \
-        || fail "Trainset was not labeled with current calibrated thresholds; rebuild Phase 02 outputs"
+        --decomposer-config "$DECOMPOSER_CONFIG" \
+        || fail "Trainset was not labeled with the current Decomposer configuration; rebuild Phase 02 outputs"
 }
 
 assert_training_ready() {
@@ -283,21 +270,21 @@ assert_training_ready() {
         return 0
     fi
     local metrics_file="outputs/query_generator_config_b/metrics.jsonl"
-    "$PYTHON_BIN" -m ig_pipeline.training.validate_training_log \
+    "$PYTHON_BIN" -m prour.training.validate_training_log \
         --log outputs/query_generator_config_b/train.log \
         --min-valid-ratio "${TRAIN_VALID_RATIO_GATE:-0.01}" \
         || fail "Training log failed reward-signal gates; do not evaluate this checkpoint"
     assert_path_exists file "$metrics_file" "Phase 03 did not produce $metrics_file"
-    "$PYTHON_BIN" -m ig_pipeline.training.validate_training_metrics \
+    "$PYTHON_BIN" -m prour.training.validate_training_metrics \
         --metrics "$metrics_file" \
         --min-valid-ratio "${TRAIN_VALID_RATIO_GATE:-0.01}" \
         || fail "Training metrics file failed plot-readiness gates; rerun Phase 03"
-    "$PYTHON_BIN" -m ig_pipeline.training.checkpoint_manifest \
+    "$PYTHON_BIN" -m prour.training.checkpoint_manifest \
         --mode validate \
-        --manifest outputs/query_generator_config_b/global_step_2010/ig_pipeline_manifest.json \
+        --manifest outputs/query_generator_config_b/global_step_2010/prour_manifest.json \
         --train data/train.parquet \
         --val data/val.parquet \
-        --calibration configs/decomposer_calibrated.yaml \
+        --decomposer-config "$DECOMPOSER_CONFIG" \
         || fail "Checkpoint manifest does not match current code/inputs. Delete outputs/query_generator_config_b and rerun Phase 03."
 }
 
@@ -382,37 +369,16 @@ phase_02() {
     log "=== Phase 02: Build training set ==="
     assert_parquet_runtime
     if [ -f data/train.parquet ] && [ -f data/val.parquet ]; then
-        assert_calibration_ready
         assert_trainset_ready
         log "Validated data/{train,val}.parquet already exist; skipping build."
         return 0
     fi
-    assert_calibration_ready
     require_endpoint_or_fail "$QWEN_PORT" "Phase 02 requires :$QWEN_PORT up. Run Phase 01 first."
     run "bash scripts/02_build_trainset.sh 2>&1 | tee '$LOG_DIR/02_build_trainset.log'"
     assert_path_exists file data/train.parquet "Phase 02 did not produce data/train.parquet"
     assert_path_exists file data/val.parquet   "Phase 02 did not produce data/val.parquet"
-    assert_calibration_ready
     assert_trainset_ready
     log "Phase 02 complete."
-}
-
-# ---------------------------------------------------------------------------
-# Phase 02b: Calibrate Decomposer thresholds (tau_eu, tau_au) on dev data
-# ---------------------------------------------------------------------------
-phase_02b() {
-    log "=== Phase 02b: Calibrate Decomposer thresholds ==="
-    local out="configs/decomposer_calibrated.yaml"
-    if [ -f "$out" ]; then
-        assert_calibration_ready
-        log "$out already exists and passes quality/provenance gates; skipping calibration."
-        return 0
-    fi
-    require_endpoint_or_fail "$QWEN_PORT" "Phase 02b requires :$QWEN_PORT up."
-    run "bash scripts/02b_calibrate_thresholds.sh 2>&1 | tee '$LOG_DIR/02b_calibrate.log'"
-    assert_path_exists file "$out" "Phase 02b did not produce $out"
-    assert_calibration_ready
-    log "Phase 02b complete; calibrated thresholds at $out"
 }
 
 # ---------------------------------------------------------------------------
@@ -426,7 +392,6 @@ phase_03() {
         log "Checkpoint $CKPT_DIR already exists and its training log passes gates; skipping training."
         return 0
     fi
-    assert_calibration_ready
     assert_trainset_ready
     # Need :18000 (user-sim + verifier) up.
     require_endpoint_or_fail "$QWEN_PORT" "Phase 03 requires :$QWEN_PORT up. Run Phase 01 first."
@@ -464,7 +429,6 @@ phase_03b() {
     log "=== Phase 03b: Restart :${QUERY_GENERATOR_PORT} with trained checkpoint ==="
     CKPT_DIR="$REPO_ROOT/outputs/query_generator_config_b/global_step_2010"
     assert_path_exists dir "$CKPT_DIR" "Phase 03b: trained checkpoint not found at $CKPT_DIR"
-    assert_calibration_ready
     assert_training_ready
     # Always replace the QueryGenerator port here. The stable served-model alias deliberately
     # makes base and trained QueryGenerator checkpoints advertise the same model id,
@@ -472,10 +436,10 @@ phase_03b() {
     kill_vllm_on_port "$QUERY_GENERATOR_PORT"
     # Refresh :18000 as well: evaluation must not rely on a stale Qwen endpoint
     # remaining alive across the long training phase or an eval-only resume.
-    # Training/calibration use the normal 8192-token Qwen window. Switch the
+    # Training uses the normal 8192-token Qwen window. Switch the
     # shared endpoint to the baseline evaluation window only at the train/eval
     # boundary, while restarting the trained QueryGenerator as usual.
-    run "FORCE_QWEN_RESTART=1 QWEN_8B_MAX_MODEL_LEN=40960 IG_PIPELINE_MAX_CONTEXT_TOKENS=40960 QUERY_GENERATOR_PATH='$CKPT_DIR' bash scripts/01_serve_models.sh"
+    run "FORCE_QWEN_RESTART=1 QWEN_8B_MAX_MODEL_LEN=40960 PROUR_MAX_CONTEXT_TOKENS=40960 QUERY_GENERATOR_PATH='$CKPT_DIR' bash scripts/01_serve_models.sh"
     wait_for_endpoint "$QUERY_GENERATOR_PORT" 300 || fail "Phase 03b: :$QUERY_GENERATOR_PORT did not come up with trained ckpt"
     # V3 P0.2: confirm that a real completion under the served-name actually
     # works. The endpoint can answer /v1/models but reject completions if the
@@ -628,7 +592,6 @@ for p in $expanded; do
     case "$p" in
         01)  phase_01 ;;
         02)  phase_02 ;;
-        02b) phase_02b ;;
         03)  phase_03 ;;
         03b) phase_03b ;;
         04)  phase_04 ;;

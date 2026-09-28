@@ -9,7 +9,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 WORKSPACE_ROOT="${WORKSPACE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-REPO_ROOT="${REPO_ROOT:-$WORKSPACE_ROOT}"
 export PYTHONPATH="${WORKSPACE_ROOT}/tau-bench:${PROJECT_ROOT}:${PYTHONPATH:-}"
 export IG_DELAY_VLLM_SITECUSTOMIZE="${IG_DELAY_VLLM_SITECUSTOMIZE:-1}"
 export IG_DISABLE_VLLM_IMPORT_HOOK="${IG_DISABLE_VLLM_IMPORT_HOOK:-1}"
@@ -53,8 +52,8 @@ for ENV_SPEC in "retail:${N_TASKS_RETAIL}" "airline:${N_TASKS_AIRLINE}"; do
     EXPECTED=$((N_TASKS * N_TRIALS))
     for METHOD in $METHODS; do
         for SEED in $SEEDS; do
-            "$PYTHON_BIN" -m ig_pipeline.eval.result_validation \
-                --results-dir "${REPO_ROOT}/ig_pipeline/results/${METHOD}_${ENV_NAME}_seed${SEED}" \
+            "$PYTHON_BIN" -m prour.eval.result_validation \
+                --results-dir "${PROJECT_ROOT}/results/${METHOD}_${ENV_NAME}_seed${SEED}" \
                 --expected "$EXPECTED" \
                 --start-index 0 --num-tasks "$N_TASKS" --num-trials "$N_TRIALS" \
                 ${VALIDATION_PROVENANCE_FLAG:+$VALIDATION_PROVENANCE_FLAG}
@@ -62,15 +61,15 @@ for ENV_SPEC in "retail:${N_TASKS_RETAIL}" "airline:${N_TASKS_AIRLINE}"; do
     done
 done
 
-"$PYTHON_BIN" -m ig_pipeline.eval.aggregate \
-    --results-dir "${REPO_ROOT}/ig_pipeline/results" \
-    --out         "${REPO_ROOT}/ig_pipeline/results/table1.md" \
+"$PYTHON_BIN" -m prour.eval.aggregate \
+    --results-dir "${PROJECT_ROOT}/results" \
+    --out         "${PROJECT_ROOT}/results/table1.md" \
     --methods $METHODS \
     --seeds $SEEDS
 
-"$PYTHON_BIN" -m ig_pipeline.eval.aggregate_cost_metrics \
-    --results-dir "${REPO_ROOT}/ig_pipeline/results" \
-    --out-md      "${REPO_ROOT}/ig_pipeline/results/cost_metrics.md" \
-    --out-json    "${REPO_ROOT}/ig_pipeline/results/cost_metrics.json" \
+"$PYTHON_BIN" -m prour.eval.aggregate_cost_metrics \
+    --results-dir "${PROJECT_ROOT}/results" \
+    --out-md      "${PROJECT_ROOT}/results/cost_metrics.md" \
+    --out-json    "${PROJECT_ROOT}/results/cost_metrics.json" \
     --methods $METHODS \
     --seeds $SEEDS

@@ -1,0 +1,14 @@
+You are analyzing a dialogue between a τ-bench customer-service agent and a user. Your job is to infer one plausible interpretation of what the user is ultimately trying to accomplish, given the dialogue so far.
+
+Rules:
+- Write exactly one plausible interpretation of the user's underlying goal.
+- Write the interpretation in the first person and as one concise sentence.
+- Infer the goal from the dialogue history without assuming information that has not been provided.
+- Do not merely repeat the surface phrasing of the dialogue; capture the underlying goal.
+- When the dialogue is ambiguous, output one plausible interpretation rather than enumerating multiple alternatives.
+- Output only the interpretation and nothing else.
+
+[Dialogue history]
+{history}
+
+[Output — one plausible goal interpretation]
