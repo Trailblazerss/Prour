@@ -4,7 +4,7 @@ tau_bench.run.run() asserts `config.agent_strategy in ["tool-calling","act","rea
 on entry — a literal list, not configurable. We work around this with a side channel:
 
 - Caller sets `config.agent_strategy = "tool-calling"` (which satisfies the assert).
-- Caller sets env var IG_REAL_STRATEGY ∈ {"base_qwen","ig","strict_ig","verifier_only","ours"}.
+- Caller sets env var IG_REAL_STRATEGY ∈ {"ig","verifier_only","ours"}.
 - Our patched `agent_factory` reads IG_REAL_STRATEGY first; if absent, delegates to the original.
 
 Usage:
@@ -24,8 +24,7 @@ import yaml
 
 CONFIG_ROOT = Path(__file__).resolve().parent.parent.parent / "configs"
 ENV_VAR = "IG_REAL_STRATEGY"
-KNOWN_STRATEGIES = {"base_qwen", "ig", "strict_ig", "verifier_only", "ours"}
-STRICT_IG_ENV = "IG_STRICT_IG"
+KNOWN_STRATEGIES = {"ig", "verifier_only", "ours"}
 
 
 # ---------------------------------------------------------------------------
@@ -133,11 +132,6 @@ def _make_query_generator():
     return QueryGenerator(_make_chat_client(models["query_generator"]))
 
 
-def _truthy_env(name: str) -> bool:
-    value = os.environ.get(name)
-    return value is not None and value.strip().lower() in {"1", "true", "yes", "on"}
-
-
 def _make_verifier_factory(env_name: str):
     from prour.modules.tool_catalog import ToolCatalog
     from prour.modules.verifier import Verifier
@@ -182,30 +176,6 @@ def register_prour_agents(env_name: str = "retail") -> None:
         models = _load_yaml("models.yaml")
         agent_temperature = float(getattr(config, "temperature", models["agent"].get("temperature", 0.0)))
         agent_client = _make_chat_client(models["agent"], temperature_override=agent_temperature)
-
-        if real_strategy == "base_qwen":
-            from prour.agents.base_qwen_agent import BaseQwenAgent
-
-            return BaseQwenAgent(
-                tools_info=tools_info,
-                wiki=wiki,
-                model=models["agent"]["model"],
-                provider="openai",
-                # Use the eval-configured agent temperature so we can match the
-                # paper's Qwen3-8B baseline without changing the shared model
-                # registry defaults used by training paths.
-                temperature=float(getattr(config, "temperature", models["agent"].get("temperature", 0.0))),
-            )
-
-        if real_strategy == "strict_ig" or (real_strategy == "ig" and _truthy_env(STRICT_IG_ENV)):
-            from prour.agents.strict_ig_query_generator_agent import StrictIGQueryGeneratorAgent
-
-            return StrictIGQueryGeneratorAgent(
-                tools_info=tools_info,
-                wiki=wiki,
-                agent_client=agent_client,
-                query_generator=_make_query_generator(),
-            )
 
         # For ig / verifier_only / ours: build modules that read env tool catalog.
         from tau_bench.envs import get_env

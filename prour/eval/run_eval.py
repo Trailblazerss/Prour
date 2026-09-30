@@ -50,26 +50,6 @@ def _normalize_results(rows: list[object]) -> list[dict]:
     return [row.model_dump() if hasattr(row, "model_dump") else dict(row) for row in rows]
 
 
-def _should_cache_base_qwen_trials(args: argparse.Namespace) -> bool:
-    return (
-        args.method == "base_qwen"
-        and args.num_trials > 1
-        and args.user_temperature == 0.0
-    )
-
-
-def _expand_deterministic_trials(rows: list[dict], *, num_trials: int) -> list[dict]:
-    if num_trials <= 1:
-        return rows
-    expanded: list[dict] = []
-    for trial in range(num_trials):
-        for row in rows:
-            clone = copy.deepcopy(row)
-            clone["trial"] = trial
-            expanded.append(clone)
-    return expanded
-
-
 def _task_timeout_seconds() -> float:
     return float(os.environ.get("PROUR_TAU_BENCH_TASK_TIMEOUT_SEC", "3600"))
 
@@ -803,8 +783,6 @@ def main() -> None:
     from tau_bench.types import RunConfig
 
     # Pass strategy as "tool-calling" to satisfy tau_bench's literal-list assert.
-    effective_num_trials = 1 if _should_cache_base_qwen_trials(args) else args.num_trials
-
     config = RunConfig(
         env=args.env,
         agent_strategy="tool-calling",
@@ -816,7 +794,7 @@ def main() -> None:
         task_split=args.task_split,
         start_index=args.start_index,
         end_index=args.start_index + args.num_tasks,
-        num_trials=effective_num_trials,
+        num_trials=args.num_trials,
         max_concurrency=args.max_concurrency,
         log_dir=log_dir,
         seed=args.seed,
@@ -860,9 +838,6 @@ def main() -> None:
         pending_pairs=pending_pairs,
     )
     payload = _normalize_results(results)
-    if _should_cache_base_qwen_trials(args):
-        payload = _expand_deterministic_trials(payload, num_trials=args.num_trials)
-
     with _exclusive_eval_lock(log_dir_path / ".run_eval.lock"):
         # tau-bench writes its own checkpoint file, but its filename embeds
         # `user_model` and can include '/', which ends up creating nested

@@ -1,10 +1,4 @@
-"""Training entry point for query_generator DAPO variants.
-
-The default path applies the mode-conditioned IG reward patch used by the
-current uncertainty-aware pipeline. Set
-`PROUR_TRAINING_VARIANT=strict_ig` to run the strict clarify-only IG
-baseline backed by the reference reward patch.
-"""
+"""Training entry point for the query-generator DAPO pipeline."""
 
 from __future__ import annotations
 
@@ -39,10 +33,6 @@ _RAY_ENV_PASSTHROUGH = (
 )
 
 
-def _training_variant() -> str:
-    return os.environ.get("PROUR_TRAINING_VARIANT", "mode_aware").strip().lower()
-
-
 def _config_path() -> str:
     """Pick a Hydra config dir; prefer verl's DAPO recipe, then the reward implementation."""
     cand1 = os.path.join(VERL_DIR, "recipe/dapo/config")
@@ -56,10 +46,8 @@ def _config_path() -> str:
 
 @hydra.main(config_path=_config_path(), config_name="dapo_trainer", version_base=None)
 def main(config):
-    training_variant = _training_variant()
-    banner = "strict clarify-only IG reward" if training_variant in {"strict_ig", "strict", "ig_strict"} else "mode-conditioned IG reward"
     print("\n" + "=" * 70, flush=True)
-    print(f"Prour Query Generator Training ({banner})", flush=True)
+    print("Prour Query Generator Training (mode-conditioned IG reward)", flush=True)
     print("=" * 70, flush=True)
     print(f"Host: {socket.gethostname()}", flush=True)
     print(f"PYTHONPATH includes: {IG_DIR}, {VERL_DIR}", flush=True)
@@ -80,11 +68,7 @@ def main(config):
         # launch shell instead of a Ray runtime_env.
         ray_init_kwargs = OmegaConf.to_container(config.ray_kwargs.get("ray_init", {}), resolve=True) or {}
         ray_init_kwargs.pop("runtime_env", None)
-        if training_variant in {"strict_ig", "strict", "ig_strict"}:
-            ray_init_kwargs.pop("address", None)
-            ray_init_kwargs.setdefault("include_dashboard", False)
-        else:
-            ray_init_kwargs.setdefault("address", "auto")
+        ray_init_kwargs.setdefault("address", "auto")
         print(f"[main_trainer] ray.init kwargs: {ray_init_kwargs}", flush=True)
         ray.init(**ray_init_kwargs)
     print("[main_trainer] ray.init returned", flush=True)
@@ -128,23 +112,13 @@ def _run_training_impl(config):
     pprint(OmegaConf.to_container(config, resolve=True))
     print("[main_trainer] resolved config", flush=True)
 
-    # Choose the reward patch based on the selected training variant.
-    training_variant = _training_variant()
-    if training_variant in {"strict_ig", "strict", "ig_strict"}:
-        from prour.training.trainer_patch_mode import (
-            patch_compute_kl_related_metrics_with_modes,
-        )
+    # Apply the mode-conditioned query-generator reward patch.
+    from prour.training.trainer_patch_mode import (
+        patch_compute_kl_related_metrics_with_modes,
+    )
 
-        patch_compute_kl_related_metrics_with_modes()
-        print("[main_trainer] applied strict IG trainer patch (clarify-only mode-aware path)", flush=True)
-    else:
-        # Apply OUR patch (which itself calls IG's patch_compute_kl_related_metrics).
-        from prour.training.trainer_patch_mode import (
-            patch_compute_kl_related_metrics_with_modes,
-        )
-
-        patch_compute_kl_related_metrics_with_modes()
-        print("[main_trainer] applied mode-aware trainer patch", flush=True)
+    patch_compute_kl_related_metrics_with_modes()
+    print("[main_trainer] applied mode-aware trainer patch", flush=True)
 
     # ---- Bootstrap against the current verl worker/trainer APIs. ----
     from verl.single_controller.ray import RayWorkerGroup
